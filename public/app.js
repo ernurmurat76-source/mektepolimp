@@ -64,7 +64,7 @@ function untAdminData(){const d=window.dash,students=d.students.filter(s=>s.exam
 function untRankingItems(){const {students,attempts}=untAdminData(),items=attempts.filter(a=>a.submittedAt).map(a=>({a,s:students.find(x=>x.id===a.studentId)})).filter(x=>x.s);items.forEach(x=>x.percent=x.a.total?Math.round(x.a.score/x.a.total*100):0);items.sort((x,y)=>(y.percent-x.percent)||(y.a.score-y.a.score)||((new Date(x.a.submittedAt)-new Date(x.a.startedAt))-(new Date(y.a.submittedAt)-new Date(y.a.startedAt))));let last='',place=0;items.forEach((x,i)=>{const key=`${x.percent}:${x.a.score}/${x.a.total}`;if(key!==last)place=i+1;last=key;x.place=place;x.seconds=Math.max(0,Math.round((new Date(x.a.submittedAt)-new Date(x.a.startedAt))/1000))});return items}
 function untReadinessRows(questions){const count=(subject,points)=>questions.filter(q=>q.subject===subject&&Number(q.points)===points).length,rows=[];for(const x of [['Қазақстан тарихы',20],['Оқу сауаттылығы',10],['Математикалық сауаттылық',10]]){const got=count(x[0],1);rows.push({subject:x[0],need:`${x[1]} × 1 ұпай`,got:`${got} × 1 ұпай`,ok:got>=x[1]})}for(const subject of cfg.untProfiles){const one=count(subject,1),two=count(subject,2);rows.push({subject,need:'30 × 1 + 10 × 2',got:`${one} × 1 + ${two} × 2`,ok:one>=30&&two>=10})}return rows}
 function openUntAdmin(){const data=untAdminData(),done=data.attempts.filter(a=>a.submittedAt),avg=done.length?Math.round(done.reduce((sum,a)=>sum+(a.total?Number(a.score)/Number(a.total)*100:0),0)/done.length):0,ready=untReadinessRows(data.questions),ranking=untRankingItems(),subjectOptions='<option value="">Барлық ҰБТ пәні</option>'+[...cfg.untMandatory,...cfg.untProfiles].map(x=>`<option>${h(x)}</option>`).join('');$('dashContent').innerHTML=`<div class="untAdminHead"><div><h3>11-сынып ҰБТ сынағын басқару</h3><p>Олимпиададан бөлек сұрақ қоры, қатысушылар, рейтинг және нәтижелер. Шығармашылық бағыт: 30 тапсырма, 70 минут.</p></div><div><button class="secondary" onclick="openUntImport()">Word / Excel сұрақ қосу</button><button class="secondary" onclick="downloadUntResultsWord()">Рейтингті Word-пен жүктеу</button><button class="danger" onclick="resetUnt()">Жаңа ҰБТ кезеңі</button></div></div><section class="imageManager"><div><h3>Сұрақтарға сурет қосу</h3><p class="muted">Суретті компьютерден жүктеңіз немесе Wikimedia Commons ашық қорынан іздеңіз. Алынған URL мен дереккөзді Excel-дегі тиісті бағандарға қойыңыз.</p></div><div class="imageTools"><label>Компьютерден/телефоннан сурет<input id="questionImages" type="file" multiple accept="image/png,image/jpeg,image/webp"></label><button class="secondary" onclick="uploadQuestionImages()">Суреттерді жүктеу</button></div><div class="imageTools"><label>Ашық дереккөзден іздеу<input id="commonsQuery" placeholder="Мысалы: Қазақстан картасы"></label><button class="secondary" onclick="searchOpenImages()">Іздеу</button></div><div id="imageResults" class="imageResults"></div></section><div class="stats untStats"><div class="stat"><b>${data.students.length}</b><span>ҰБТ қатысушысы</span></div><div class="stat"><b>${done.length}</b><span>Тапсырған</span></div><div class="stat"><b>${data.questions.length}</b><span>ҰБТ сұрағы</span></div><div class="stat"><b>${avg}%</b><span>Орташа нәтиже</span></div></div><h3>Сұрақ қорының дайындығы</h3>${table(['Пән','Бір тестке қажет','Қорда бар','Күйі'],ready.map(x=>`<tr><td>${h(x.subject)}</td><td>${x.need}</td><td>${x.got}</td><td><b class="${x.ok?'bankReady':'bankLow'}">${x.ok?'Дайын':'Жеткіліксіз'}</b></td></tr>`).join(''))}<p class="muted">Шығармашылық бағытқа Қазақстан тарихынан 20 және оқу сауаттылығынан 10 сұрақ жеткілікті.</p><h3 class="analysisTitle">11-сынып ҰБТ рейтингі</h3>${table(['Орын','Оқушы','Бағыты','Балл','Пайыз','Уақыт','Дәлелдеме'],ranking.map(x=>`<tr><td><b>${x.place}</b></td><td>${h(x.s.name)}</td><td>${h(x.s.profile1?.startsWith('Шығармашылық')?'Шығармашылық бағыт':x.s.subject)}</td><td><b>${x.a.score}/${x.a.total}</b></td><td>${x.percent}%</td><td>${Math.floor(x.seconds/60)} мин</td><td><button class="secondary compact" onclick="downloadStudentAnalysis('${x.a.id}')">Жеке Word</button></td></tr>`).join(''))}<div class="untQuestionHead"><h3>Жеке ҰБТ сұрақ қоры</h3><label>Пән<select id="untQuestionSubject" onchange="renderUntQuestions()">${subjectOptions}</select></label></div><div id="untQuestionsArea"></div>`;renderUntQuestions()}
-function renderUntQuestions(){const {questions}=untAdminData(),subject=$('untQuestionSubject')?.value||'',items=questions.filter(q=>!subject||q.subject===subject);$('untQuestionsArea').innerHTML=`<div class="questionBankActions"><p class="muted">Көрсетілді: ${items.length} сұрақ.</p><button class="secondary" onclick="downloadUntQuestionBankWord()">Осы қорды суреттерімен Word-пен жүктеу</button></div>`+table(['Пән','Сурет','Сұрақ','Ұпай',''],items.map(q=>`<tr><td>${h(q.subject)}</td><td>${q.image_url?`<img class="questionThumb" src="${h(q.image_url)}" alt="Сурет">`:'—'}</td><td>${h(q.text)}${q.image_source?`<small class="sourceLine">${h(q.image_source)}</small>`:''}</td><td>${q.points}</td><td><button class="danger" onclick="deleteUntQ('${q.id}')">Өшіру</button></td></tr>`).join(''))}
+function renderUntQuestions(){const {questions}=untAdminData(),subject=$('untQuestionSubject')?.value||'',items=questions.filter(q=>!subject||q.subject===subject);$('untQuestionsArea').innerHTML=`<div class="questionBankActions"><p class="muted">Көрсетілді: ${items.length} сұрақ.</p><button class="secondary" onclick="downloadUntQuestionBankWord()">Осы қорды суреттерімен Word-пен жүктеу</button><button class="secondary" onclick="openUntRevision()">Қорды орнында жаңарту</button></div>`+table(['Пән','Сурет','Сұрақ','Ұпай',''],items.map(q=>`<tr><td>${h(q.subject)}</td><td>${q.image_url?`<img class="questionThumb" src="${h(q.image_url)}" alt="Сурет">`:'—'}</td><td>${h(q.text)}${q.image_source?`<small class="sourceLine">${h(q.image_source)}</small>`:''}</td><td>${q.points}</td><td><button class="danger" onclick="deleteUntQ('${q.id}')">Өшіру</button></td></tr>`).join(''))}
 function packImageText(value){return btoa(unescape(encodeURIComponent(String(value||''))))}
 function unpackImageText(value){return decodeURIComponent(escape(atob(value)))}
 function imageCards(items){return items.map(x=>`<article class="imageCard"><img src="${h(x.imageUrl||x.url)}" alt="${h(x.title||x.name||'Сурет')}" loading="lazy"><div><b>${h(x.title||x.name||'Жүктелген сурет')}</b><small>${h(x.license||x.imageSource||'Өзіңіз жүктеген сурет')}</small><div class="imageCardActions"><button class="secondary compact" onclick="copyImageValue('${packImageText(x.imageUrl||x.url)}')">URL көшіру</button>${x.imageSource?`<button class="secondary compact" onclick="copyImageValue('${packImageText(x.imageSource)}')">Дереккөзді көшіру</button>`:''}${x.sourceUrl?`<button class="primary compact" onclick="saveOpenImage('${packImageText(x.imageUrl)}','${packImageText(x.imageSource)}')">Сайтқа сақтау</button><a href="${h(x.sourceUrl)}" target="_blank" rel="noopener">Дереккөз</a>`:''}</div></div></article>`).join('')}
@@ -109,3 +109,88 @@ function juryProtocolHtml(source){const j=juryValues(),chair=h(j.chair)||'______
 const printProtocolBase=printProtocol;printProtocol=function(){let popup;const nativeOpen=window.open;window.open=(...args)=>(popup=nativeOpen(...args));try{printProtocolBase()}finally{window.open=nativeOpen}if(popup){const html=popup.document.documentElement.outerHTML;popup.document.open();popup.document.write(juryProtocolHtml(html));popup.document.close()}}
 const downloadProtocolWordBase=downloadProtocolWord;downloadProtocolWord=function(){const NativeBlob=window.Blob;window.Blob=function(parts,options){return new NativeBlob(parts.map(x=>typeof x==='string'?juryProtocolHtml(x):x),options)};window.Blob.prototype=NativeBlob.prototype;try{downloadProtocolWordBase()}finally{window.Blob=NativeBlob}}
 init().catch(e=>toast(e.message));
+
+
+async function openUntRevision(){
+  if(!adminToken)return;
+  const route='/api/admin/unt/question-revisions';
+  const dialog=document.createElement('dialog');
+  dialog.style.cssText='width:min(92vw,720px);max-height:85vh;overflow:auto;border:1px solid #b0b7c3;border-radius:12px;padding:1.25rem';
+  const el=(tag,t,parent=dialog)=>{
+    const e=document.createElement(tag);
+    if(t!==undefined)e.textContent=t;
+    parent.append(e);
+    return e;
+  };
+  const button=(t,parent=dialog)=>{const e=el('button',t,parent);e.type='button';e.className='secondary';return e};
+  el('h3','ҰБТ сұрақтарын орнында жаңарту');
+  el('p','Тек 11-сыныптың ҰБТ қорындағы бар сұрақтар жаңарады. Сұрақ саны, ұпайы, суреті және бұрын тапсырылған сынақтар өзгермейді.');
+  const close=button('Жабу'),input=el('input'),check=button('Алдын ала тексеру'),apply=button('Тексерілген өзгерісті қолдану');
+  input.type='file';input.accept='.json,application/json';input.setAttribute('aria-label','Тексерілген сұрақтар файлы');
+  apply.disabled=true;
+  const state=el('p','JSON файлын таңдаңыз.');state.setAttribute('aria-live','polite');
+  const samples=el('div'),logs=el('div');
+  let selected=null,busy=false;
+  const send=(part,data)=>api(route+part,{token:adminToken,method:'POST',body:JSON.stringify(data)});
+  function invalidate(){selected=null;apply.disabled=true;samples.replaceChildren()}
+  function toggle(b){busy=b;input.disabled=b;check.disabled=b;close.disabled=b;apply.disabled=b||!selected;for(const e of logs.querySelectorAll('button'))e.disabled=b}
+  async function refresh(){
+    logs.replaceChildren();el('h4','Соңғы жаңарту пакеттері',logs);
+    try{
+      const {revisions}=await api(route,{token:adminToken});
+      if(!revisions.length)el('p','Пакеттер жоқ.',logs);
+      for(const row of revisions){
+        const box=el('p',undefined,logs);
+        el('span',new Date(row.applied_at).toLocaleString('kk-KZ')+' | '+row.count+' сұрақ | '+row.id+' ',box);
+        if(row.rolled_back_at){el('strong','Кері қайтарылған',box);continue}
+        const undo=button('Кері қайтару',box);undo.disabled=busy;
+        undo.onclick=async()=>{
+          if(busy||!confirm(row.count+' сұрақты бастапқы нұсқасына қайтарайық па?'))return;
+          toggle(true);invalidate();
+          try{
+            const r=await send('/rollback',{id:row.id});
+            state.textContent=r.count+' сұрақ бастапқы нұсқасына қайтарылды.';
+            await refresh();try{await loadDash();dashTab('unt')}catch{}
+          }catch(e){state.textContent=e.message}finally{toggle(false)}
+        };
+      }
+    }catch(e){el('p',e.message,logs)}
+  }
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+  dialog.addEventListener('close',()=>{invalidate();dialog.remove()},{once:true});
+  input.onchange=()=>{invalidate();state.textContent='Файлды тексеріңіз.'};
+  check.onclick=async()=>{
+    const file=input.files?.[0];
+    if(busy||!file)return;
+    invalidate();toggle(true);
+    try{
+      if(file.size>23*1024*1024)throw Error('Файл 23 МиБ шегінен үлкен. Оны бөлек пакеттерге бөліңіз.');
+      const pkg=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+      const r=await send('/preview',pkg);
+      selected={package:pkg,stamp:r.stamp,count:r.count};
+      state.textContent=r.count+' өзгеріс тексерілді. Қор әлі өзгерген жоқ.';
+      el('p',Object.entries(r.subjects).map(([s,n])=>s+': '+n).join(' • '),samples);
+      for(const example of r.examples){
+        const box=el('p',undefined,samples);
+        el('strong',example.subject,box);el('br',undefined,box);
+        el('span','Бұрын: '+example.before,box);el('br',undefined,box);
+        el('span','Кейін: '+example.after,box);
+      }
+    }catch(e){state.textContent=e instanceof SyntaxError?'JSON файлын оқу мүмкін емес.':e.message}finally{toggle(false)}
+  };
+  apply.onclick=async()=>{
+    if(busy||!selected||!confirm(selected.count+' сұрақты жаңартамыз ба?'))return;
+    const {package:pkg,stamp}=selected;
+    toggle(true);invalidate();
+    try{
+      const r=await send('/apply',{package:pkg,stamp});
+      state.textContent=r.count+' сұрақ жаңартылды. Пакет: '+r.id;
+      await refresh();try{await loadDash();dashTab('unt')}catch{}
+    }catch(e){
+      state.textContent=e.message+' Қайталап қолданар алдында пакеттер тізімін тексеріңіз.';
+      await refresh();
+    }finally{toggle(false)}
+  };
+  document.body.append(dialog);dialog.showModal();await refresh();
+}
